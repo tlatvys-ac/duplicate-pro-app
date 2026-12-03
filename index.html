@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duplicate Pro — numbered sequence versions for Premiere Pro</title>
+<link rel="icon" href="images/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="images/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<meta name="description" content="Duplicate Pro is a free Premiere Pro panel that duplicates the selected sequence as many times as you need and names every copy from a template: Promo_30s_v01, Promo_30s_v02 and so on.">
+<meta name="theme-color" content="#1E2024">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tlatvys-ac.github.io/duplicate-pro-app/">
+<meta property="og:title" content="Duplicate Pro — numbered sequence versions for Premiere Pro">
+<meta property="og:description" content="A free Premiere Pro panel: make 12 numbered versions of your edit in one click, named from a template and filed next to the original.">
+<meta property="og:image" content="https://tlatvys-ac.github.io/duplicate-pro-app/images/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Duplicate Pro logo, two offset violet rounded squares with a plus, beside a project bin where SpringPromo_30s is selected and four numbered copies, SpringPromo_30s_v01 to v04, sit right under it">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+    :root {
+        --bg: #1E2024;
+        --surface: #2A2D33;
+        --border: #3E424A;
+        --text: #DDD;
+        --text-strong: #FFF;
+        --muted: #9BA1AA;
+        /* the logo: the panel's violet mark */
+        --accent: #A78BFA;
+        --accent-hover: #B9A2FB;
+        --on-accent: #16121F;
+        --link: #C4B5FD;
+    }
+    * { box-sizing: border-box; }
+    html { overflow-x: clip; }
+    body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, "SF Pro Text", "Helvetica Neue", "Segoe UI", sans-serif;
+        font-size: 16px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+        max-width: 660px;
+        margin: 0 auto;
+        padding: 64px 24px 48px;
+    }
+    a { color: var(--link); text-underline-offset: 2px; }
+    a:hover { color: var(--accent-hover); }
+    :focus-visible {
+        outline: 2px solid var(--text-strong);
+        outline-offset: 3px;
+        border-radius: 4px;
+    }
+    h1, h2, h3, .tagline, figcaption { text-wrap: balance; }
+
+    /* ---------------------------------------------------------- hero */
+    .hero {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+    .mark { width: 96px; height: 96px; }
+    h1 {
+        margin: 18px -0.3em 0 0;   /* cancel the trailing letter-spacing so it centers */
+        font-size: 28px;
+        font-weight: 700;
+        letter-spacing: 0.3em;
+        line-height: 1.2;
+        color: var(--text-strong);
+    }
+    @media (max-width: 480px) {
+        .mark { width: 80px; height: 80px; }
+        h1 { font-size: 22px; letter-spacing: 0.24em; margin-right: -0.24em; }
+    }
+    .tagline {
+        margin: 12px 0 0;
+        color: #B4B9C1;
+        font-size: 18px;
+        max-width: 460px;
+    }
+    .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px;
+        margin-top: 28px;
+    }
+    .btn {
+        display: inline-block;
+        min-width: 296px;
+        text-align: center;
+        background: var(--accent);
+        border-radius: 8px;
+        color: var(--on-accent);
+        font-size: 16px;
+        font-weight: 700;
+        line-height: 1.4;
+        padding: 12px 32px;
+        text-decoration: none;
+        box-shadow: 0 6px 24px rgba(167, 139, 250, 0.22);
+        transition: background-color 120ms, box-shadow 120ms, transform 120ms;
+        white-space: nowrap;
+    }
+    .btn:hover {
+        background: var(--accent-hover);
+        color: var(--on-accent);
+        box-shadow: 0 8px 32px rgba(167, 139, 250, 0.35);
+        transform: translateY(-1px);
+    }
+    .btn:active { transform: none; box-shadow: 0 4px 16px rgba(167, 139, 250, 0.22); }
+    /* the other platform's button: outlined, so the visitor's own stands out */
+    .btn.btn-secondary {
+        background: transparent;
+        color: var(--text-strong);
+        box-shadow: inset 0 0 0 1px var(--accent);
+    }
+    .btn.btn-secondary:hover {
+        background: rgba(167, 139, 250, 0.12);
+        color: var(--text-strong);
+        box-shadow: inset 0 0 0 1px var(--accent-hover);
+    }
+    .btn.btn-secondary small { color: var(--muted); }
+    .btn small {
+        display: block;
+        font-weight: 500;
+        font-size: 12px;
+        color: rgba(22, 18, 31, 0.75);
+    }
+    .hero-notes {
+        margin: 16px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.7;
+    }
+
+    /* ------------------------------------------------------ sections */
+    section { margin-top: 72px; }
+    h2.divider {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 0 0 24px;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--muted);
+    }
+    h2.divider::before, h2.divider::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: var(--border);
+    }
+    h3 {
+        margin: 32px 0 8px;
+        font-size: 17px;
+        font-weight: 700;
+        line-height: 1.4;
+        color: var(--text-strong);
+    }
+    p { margin: 0 0 12px; }
+    .lead { font-size: 17px; }
+    .fine { color: var(--muted); font-size: 14px; }
+    strong { color: var(--text-strong); }
+
+    /* ------------------------------------------------------- gallery */
+    /* Renders break out of the text column. */
+    .gallery {
+        width: min(1080px, calc(100vw - 48px));
+        margin-left: 50%;
+        transform: translateX(-50%);
+    }
+    .gallery h3 {
+        margin: 40px 0 14px;
+        font-size: 13px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+        text-align: center;
+    }
+    .gallery h3:first-child { margin-top: 0; }
+    .shots {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+    }
+    .shots.three { grid-template-columns: repeat(3, 1fr); }
+    .shots.four { grid-template-columns: repeat(4, 1fr); }
+    @media (max-width: 900px) { .shots.four { grid-template-columns: 1fr 1fr; } }
+    .shots figure { margin: 0; }
+    .shot {
+        display: block;
+        width: 100%;
+        padding: 0;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--surface);
+        overflow: hidden;
+        cursor: zoom-in;
+        transition: border-color 120ms;
+    }
+    .shot:hover { border-color: var(--accent); }
+    .shot:focus-visible { border-radius: 10px; }
+    .shot img {
+        display: block;
+        width: 100%;
+        height: auto;
+    }
+    .shots figcaption {
+        margin-top: 8px;
+        font-size: 13px;
+        color: var(--muted);
+        text-align: center;
+    }
+    .shots figcaption strong { font-weight: 600; }
+
+    /* ------------------------------------------------------ features */
+    .features {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+    .features li {
+        padding: 16px 18px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        font-size: 15px;
+        line-height: 1.5;
+    }
+    .features li strong {
+        display: block;
+        margin-bottom: 2px;
+        font-size: 16px;
+    }
+
+    /* --------------------------------------------------------- setup */
+    .steps {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        counter-reset: step;
+    }
+    .steps li {
+        position: relative;
+        margin-bottom: 16px;
+        padding-left: 44px;
+        counter-increment: step;
+    }
+    .steps li::before {
+        content: counter(step);
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: var(--c);
+        color: var(--on-accent);
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 28px;
+        text-align: center;
+    }
+    .steps li { --c: var(--accent); }
+
+    .callout {
+        margin: 28px 0 0;
+        padding: 16px 20px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--accent);
+        border-radius: 8px;
+        scroll-margin-top: 24px;
+    }
+    .callout h3 { margin: 0 0 6px; font-size: 16px; }
+    .callout p { margin: 0 0 8px; font-size: 15px; }
+    .callout p:last-child { margin-bottom: 0; }
+
+    details {
+        margin-top: 16px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+    }
+    summary {
+        padding: 14px 20px;
+        font-weight: 600;
+        color: var(--text-strong);
+        cursor: pointer;
+        list-style: none;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::before {
+        content: "";
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        margin: 0 12px 2px 0;
+        border-right: 2px solid var(--muted);
+        border-bottom: 2px solid var(--muted);
+        transform: rotate(-45deg);
+        transition: transform 120ms;
+    }
+    details[open] summary::before { transform: rotate(45deg); }
+    .details-body { padding: 0 20px 18px; }
+    .details-body h3 { margin: 12px 0 6px; font-size: 16px; }
+    .details-body h3 ~ h3 { margin-top: 24px; }
+
+    .path {
+        display: flex;
+        align-items: stretch;
+        margin: 8px 0 12px;
+        background: #17191C;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+    }
+    .path code {
+        flex: 1;
+        min-width: 0;
+        padding: 9px 12px;
+        overflow-x: auto;
+        white-space: nowrap;
+        font: 13px/1.5 ui-monospace, "SF Mono", Menlo, monospace;
+        color: var(--text);
+    }
+    .copy {
+        flex: none;
+        padding: 0 14px;
+        border: 0;
+        border-left: 1px solid var(--border);
+        border-radius: 0 6px 6px 0;
+        background: transparent;
+        color: var(--link);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .copy:hover { background: var(--surface); }
+
+    /* ------------------------------------------------------ lightbox */
+    .lightbox {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(10, 11, 13, 0.92);
+        z-index: 100;
+        cursor: zoom-out;
+        padding: 24px;
+    }
+    .lightbox[hidden] { display: none; }
+    .lightbox img {
+        max-width: 96vw;
+        max-height: 92vh;
+        width: auto;
+        height: auto;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6);
+    }
+    .lightbox-close {
+        position: absolute;
+        top: 16px;
+        right: 16px;
+        width: 40px;
+        height: 40px;
+        border: 1px solid var(--border);
+        border-radius: 50%;
+        background: var(--surface);
+        color: var(--text-strong);
+        font-size: 22px;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+    /* --------------------------------------------------- hero image */
+    /* Breaks out of the text column, like the gallery. */
+    .hero-media {
+        position: relative;
+        flex: none;
+        width: min(756px, calc(100vw - 48px));
+        margin-top: 44px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+        background: #16171A;
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    }
+    .hero-media img { display: block; width: 100%; height: auto; }
+    .hero-media video {
+        display: block;
+        width: 100%;
+        height: auto;
+    }
+    .video-toggle {
+        position: absolute;
+        right: 14px;
+        bottom: 14px;
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 50%;
+        background: rgba(20, 22, 26, 0.55);
+        -webkit-backdrop-filter: blur(8px);
+        backdrop-filter: blur(8px);
+        color: #FFF;
+        cursor: pointer;
+        opacity: 0.75;
+        transition: opacity 120ms;
+    }
+    .video-toggle:hover, .video-toggle:focus-visible { opacity: 1; }
+    .video-toggle:focus-visible { border-radius: 50%; }
+    .video-toggle svg { width: 14px; height: 14px; fill: currentColor; }
+    .video-toggle .icon-play, .video-toggle.paused .icon-pause { display: none; }
+    .video-toggle.paused .icon-play { display: block; }
+    .gallery-note { margin: 20px auto 0; max-width: 660px; text-align: center; }
+
+    /* -------------------------------------------------------- footer */
+    footer {
+        margin-top: 88px;
+        padding-top: 24px;
+        border-top: 1px solid var(--border);
+        text-align: center;
+        color: var(--muted);
+        font-size: 13px;
+    }
+    footer p { margin: 0 0 6px; }
+    footer a { text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+    .sep { margin: 0 6px; opacity: 0.5; }
+
+    @media (max-width: 620px) {
+        .wrap { padding-top: 48px; }
+        .shots, .shots.three, .shots.four, .features { grid-template-columns: 1fr; }
+        section { margin-top: 56px; }
+        /* tall panel shots: don't let them fill a whole phone screen */
+        .shots.three figure { width: min(100%, 320px); margin: 0 auto; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        * { transition: none !important; }
+    }
+    .steps ul.sub { margin: 6px 0 0; padding-left: 18px; }
+    .steps ul.sub li { padding-left: 0; margin-bottom: 4px; counter-increment: none; }
+    .steps ul.sub li::before { content: none; }
+    code { font: 14px ui-monospace, "SF Mono", Menlo, monospace; color: var(--text-strong); }
+    kbd { font: inherit; }
+    .tokens { width: 100%; margin: 8px 0 12px; border-collapse: collapse; font-size: 14px; }
+    .tokens td { padding: 6px 0; border-top: 1px solid var(--border); color: var(--muted); vertical-align: top; }
+    .tokens td:first-child { width: 88px; }
+    .tokens tr:first-child td { border-top: 0; }
+    .alt-downloads { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+    <header class="hero">
+        <img class="mark" src="images/logo.svg" alt="" width="96" height="96">
+        <h1>DUPLICATE PRO</h1>
+        <p class="tagline">Make 12 numbered versions of your edit in one click, each one named and filed for you, right inside Premiere&nbsp;Pro</p>
+        <div class="buttons">
+            <a class="btn" id="dl-zxp" href="https://github.com/tlatvys-ac/duplicate-pro-app/releases/download/v0.1.0/DuplicatePro_v0.1.0.zxp">
+                Download Duplicate Pro
+                <small>Premiere Pro panel (.zxp) · Mac + Windows · free</small>
+            </a>
+        </div>
+        <p class="hero-notes">
+            Installs with a free ZXP installer, which may show a certificate notice.
+            <a href="#unsigned">What to expect</a><br>
+            Download not starting? Get it from the
+            <a href="https://github.com/tlatvys-ac/duplicate-pro-app/releases/latest">latest release</a>.
+        </p>
+        <div class="hero-media">
+            <video id="hero-video" width="1512" height="1096" autoplay muted loop playsinline preload="auto" poster="images/hero-poster.jpg" aria-label="A project bin with a Spring Promo bin and a nested Cutdowns bin. SpringPromo_30s is selected, and the Duplicate Pro panel beside it picks it up as the source. Client is typed into Info, the preview changes to SpringPromo_30s_Client_v01 to v04, and Duplicate 4× is clicked. Four numbered copies slide into the Cutdowns bin right under the original, and the panel's preview moves on to v05 to v08.">
+                <source src="images/hero.mp4" type="video/mp4">
+            </video>
+            <button class="video-toggle" id="video-toggle" type="button" aria-label="Pause video">
+                <svg class="icon-pause" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="2.5" width="3" height="11" rx="1"/><rect x="9.5" y="2.5" width="3" height="11" rx="1"/></svg>
+                <svg class="icon-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.8v10.4a.8.8 0 0 0 1.2.7l8.4-5.2a.8.8 0 0 0 0-1.4L5.7 2.1a.8.8 0 0 0-1.2.7z"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <main>
+    <section>
+        <h2 class="divider">About</h2>
+        <p class="lead">Duplicate Pro makes numbered versions of a sequence
+        in one go. Select a sequence in the Project panel, choose how many
+        copies you want and click <strong>Duplicate</strong>: Promo_30s
+        becomes Promo_30s_v01, Promo_30s_v02, Promo_30s_v03 and so on, filed
+        right next to the original.</p>
+        <p>It's a panel you dock next to your Project panel, and it follows
+        your selection. Premiere doesn't let extensions add items to the
+        Project panel's right-click menu, so Duplicate Pro watches what you
+        select instead and is always ready: click a sequence (or several),
+        check the names in the live preview, and duplicate. Your original is
+        never changed.</p>
+    </section>
+
+    <section>
+        <h2 class="divider">What it looks like</h2>
+        <div class="gallery">
+            <h3>The panel</h3>
+            <div class="shots three">
+                <figure>
+                    <button class="shot" type="button" aria-haspopup="dialog">
+                        <picture>
+                            <source type="image/avif" srcset="images/panel-template.avif">
+                            <img src="images/panel-template.png" width="600" height="1360" loading="lazy" decoding="async" alt="The Duplicate Pro panel with SpringPromo_30s as the source, Info set to Client and the Template field {name}_{info}_v{num} focused, above the token chips {name} {info} {num} {orig} {date} {i}, Copies 4, Start 1, Step 1, Digits 2, Same bin, and a preview of SpringPromo_30s_Client_v01 to v04 above a Duplicate 4× button">
+                        </picture>
+                    </button>
+                    <figcaption><strong>Name template</strong> — click a token to add it; the preview updates as you type</figcaption>
+                </figure>
+                <figure>
+                    <button class="shot" type="button" aria-haspopup="dialog">
+                        <picture>
+                            <source type="image/avif" srcset="images/panel-continue.avif">
+                            <img src="images/panel-continue.png" width="600" height="1360" loading="lazy" decoding="async" alt="The panel with Continue numbering checked: the preview reads continuing from 4, then SpringPromo_30s_v04, v05 and v06, and the button reads Duplicate 3×">
+                        </picture>
+                    </button>
+                    <figcaption><strong>Continue numbering</strong> — v01 to v03 are already in the project, so this batch starts at v04</figcaption>
+                </figure>
+                <figure>
+                    <button class="shot" type="button" aria-haspopup="dialog">
+                        <picture>
+                            <source type="image/avif" srcset="images/panel-newbin.avif">
+                            <img src="images/panel-newbin.png" width="600" height="1360" loading="lazy" decoding="async" alt="The panel with three sequences selected (SpringPromo_06s, SpringPromo_15s and SpringPromo_30s), Destination set to New bin named {name} versions, a preview of SpringPromo_06s_v01 to v03 with the note same pattern for each of 3 sequences, and a Duplicate 9× button">
+                        </picture>
+                    </button>
+                    <figcaption><strong>New bin</strong> — select several sequences; each gets its copies in its own “{name} versions” bin</figcaption>
+                </figure>
+            </div>
+
+            <h3>Up close</h3>
+            <div class="shots three">
+                <figure>
+                    <button class="shot" type="button" aria-haspopup="dialog">
+                        <picture>
+                            <source type="image/avif" srcset="images/close-source.avif">
+                            <img src="images/close-source.png" width="900" height="570" loading="lazy" decoding="async" alt="Close-up of the Source card reading 3 sequences (SpringPromo_06s, SpringPromo_15s, SpringPromo_30s), above the Name field filled with SpringPromo_06s and an empty Info field">
+                        </picture>
+                    </button>
+                    <figcaption><strong>Follows your selection</strong> — one sequence or several, straight from the Project panel</figcaption>
+                </figure>
+                <figure>
+                    <button class="shot" type="button" aria-haspopup="dialog">
+                        <picture>
+                            <source type="image/avif" srcset="images/close-tokens.avif">
+                            <img src="images/close-tokens.png" width="900" height="570" loading="lazy" decoding="async" alt="Close-up of a custom template, {name}_{date}_{num}, above the six token chips and the counter fields: Copies 6, Start 10, Step 10, Digits 3">
+                        </picture>
+                    </button>
+                    <figcaption><strong>Start, step, digits</strong> — count 010, 020, 030… with any template</figcaption>
+                </figure>
+                <figure>
+                    <button class="shot" type="button" aria-haspopup="dialog">
+                        <picture>
+                            <source type="image/avif" srcset="images/close-warn.avif">
+                            <img src="images/close-warn.png" width="900" height="570" loading="lazy" decoding="async" alt="Close-up of the preview listing SpringPromo_30s_v01 to v03, with an amber warning: Already in the project: SpringPromo_30s_v01 +1 more. Try Continue numbering. Below it, the Duplicate 3× button">
+                        </picture>
+                    </button>
+                    <figcaption><strong>Name check</strong> — a warning before you reuse a name, with the fix</figcaption>
+                </figure>
+            </div>
+            <p class="fine gallery-note">Every shot here is the real Duplicate
+            Pro panel, running on a sample project. The project bin in the
+            video is a simplified drawing of your Project panel.</p>
+        </div>
+    </section>
+
+    <section>
+        <h2 class="divider">Features</h2>
+        <ul class="features">
+            <li><strong>As many copies as you need</strong>Make 1 to 500 copies of a sequence at once. Each one is a full duplicate, ready to recut</li>
+            <li><strong>Names from a template</strong>Build names from {name}, {info}, {num}, {orig}, {date} and {i}. The default {name}_{info}_v{num} gives Promo_30s_v01, Promo_30s_v02 and so on</li>
+            <li><strong>Start, step and padding</strong>Count from any number, in steps of any size (even backwards), padded to as many digits as you like: v1, v01 or v001</li>
+            <li><strong>Clean names without Info</strong>Leave Info empty and its separator goes with it: Promo_v01, not Promo__v01</li>
+            <li><strong>Continue numbering</strong>Already have v01 to v03? Turn it on and the next batch starts at v04, after the highest version in your project</li>
+            <li><strong>Same bin, even nested</strong>Copies land in the original's own bin, however deep it sits. Or send them to a new bin, named “{name} versions” by default</li>
+            <li><strong>Live preview with warnings</strong>See every name before you click, with a warning when a name is already in your project</li>
+            <li><strong>Several sequences at once</strong>Select your 30s, 15s and 6s cutdowns together, and each one gets its own set of numbered copies</li>
+            <li><strong>Your original stays put</strong>Duplicate Pro only adds copies. The sequence you started from is never renamed, moved or changed</li>
+            <li><strong>Remembers your settings</strong>Your template, numbering and destination are still there the next time you open the panel</li>
+        </ul>
+    </section>
+
+    <section>
+        <h2 class="divider">Setup</h2>
+        <ol class="steps">
+            <li><strong>Download Duplicate Pro.</strong> It's one
+                <code>DuplicatePro_v<span class="v">0.1.0</span>.zxp</code>
+                file for both Mac and Windows.</li>
+            <li><strong>Install it.</strong> Open the .zxp with a ZXP installer
+                (<a href="https://aescripts.com/learn/zxp-installer/">aescripts
+                ZXP Installer</a> is free, for Mac and Windows).</li>
+            <li><strong>Open the panel.</strong> Restart Premiere Pro and
+                choose <em>Window&nbsp;→ Extensions&nbsp;→ Duplicate Pro</em>.
+                Dock it next to your Project panel.</li>
+            <li><strong>Select a sequence.</strong> Click one or more
+                sequences in the Project panel. The panel's <em>Source</em>
+                card shows what you've selected.</li>
+            <li><strong>Duplicate.</strong> Set the number of copies, check
+                the names in the preview, and click <em>Duplicate</em> (or
+                press Enter in any field).</li>
+        </ol>
+
+        <div class="callout" id="unsigned">
+            <h3>If the installer warns you or won't open</h3>
+            <p>Duplicate Pro is signed with a self-signed certificate, so
+            your ZXP installer may show an "unverified publisher" notice.
+            That's expected; go ahead and install.</p>
+            <p><strong>macOS:</strong> if the ZXP installer app won't open,
+            right-click it and choose <em>Open</em>. On macOS 15 and later,
+            open <em>System Settings → Privacy &amp; Security</em> instead and
+            click <em>Open Anyway</em>.</p>
+            <p><strong>Windows:</strong> if SmartScreen says it protected
+            your PC, click <em>More info</em>, then <em>Run anyway</em>.</p>
+        </div>
+
+        <details>
+            <summary>Tokens, advanced and uninstalling</summary>
+            <div class="details-body">
+                <h3>Template tokens</h3>
+                <table class="tokens">
+                    <tr><td><code>{name}</code></td><td>The Name field. It follows the selected sequence until you edit it; the arrow next to it switches it back.</td></tr>
+                    <tr><td><code>{info}</code></td><td>The Info field. When it's empty, the separator next to it is dropped.</td></tr>
+                    <tr><td><code>{num}</code></td><td>The counter, padded to Digits.</td></tr>
+                    <tr><td><code>{orig}</code></td><td>The original sequence's name.</td></tr>
+                    <tr><td><code>{date}</code></td><td>Today's date, as YYYY-MM-DD.</td></tr>
+                    <tr><td><code>{i}</code></td><td>The copy's place in the batch: 1, 2, 3…</td></tr>
+                </table>
+                <h3>Installing without a ZXP installer</h3>
+                <p class="fine">Creative Cloud includes Adobe's own
+                command-line installer. Run it with the path to the .zxp
+                (these assume it's in Downloads). On a Mac, in Terminal:</p>
+                <div class="path">
+                    <code id="upia-mac">"/Library/Application Support/Adobe/Adobe Desktop Common/RemoteComponents/UPI/UnifiedPluginInstallerAgent/UnifiedPluginInstallerAgent.app/Contents/MacOS/UnifiedPluginInstallerAgent" --install ~/Downloads/DuplicatePro_v0.1.0.zxp</code>
+                    <button class="copy" type="button" data-copy="upia-mac">Copy</button>
+                </div>
+                <p class="fine">On Windows, in Command Prompt:</p>
+                <div class="path">
+                    <code id="upia-win">"C:\Program Files\Common Files\Adobe\Adobe Desktop Common\RemoteComponents\UPI\UnifiedPluginInstallerAgent\UnifiedPluginInstallerAgent.exe" /install "%USERPROFILE%\Downloads\DuplicatePro_v0.1.0.zxp"</code>
+                    <button class="copy" type="button" data-copy="upia-win">Copy</button>
+                </div>
+                <h3>Uninstalling</h3>
+                <p class="fine">Remove the panel with your ZXP installer, or
+                delete the <em>com.tlatvys.duplicatepro</em> folder it
+                installed. On a Mac it's in one of these:</p>
+                <div class="path">
+                    <code id="install-mac">/Library/Application Support/Adobe/CEP/extensions/com.tlatvys.duplicatepro</code>
+                    <button class="copy" type="button" data-copy="install-mac">Copy</button>
+                </div>
+                <div class="path">
+                    <code id="install-mac-user">~/Library/Application Support/Adobe/CEP/extensions/com.tlatvys.duplicatepro</code>
+                    <button class="copy" type="button" data-copy="install-mac-user">Copy</button>
+                </div>
+                <p class="fine">On Windows, in one of these:</p>
+                <div class="path">
+                    <code id="install-win">C:\Program Files (x86)\Common Files\Adobe\CEP\extensions\com.tlatvys.duplicatepro</code>
+                    <button class="copy" type="button" data-copy="install-win">Copy</button>
+                </div>
+                <div class="path">
+                    <code id="install-win-user">%APPDATA%\Adobe\CEP\extensions\com.tlatvys.duplicatepro</code>
+                    <button class="copy" type="button" data-copy="install-win-user">Copy</button>
+                </div>
+                <p class="fine">The sequences you've made are ordinary
+                sequences in your project and stay where they are.</p>
+            </div>
+        </details>
+    </section>
+
+    <section>
+        <h2 class="divider">Requirements</h2>
+        <p class="fine">Premiere Pro 2025 or later, on macOS or Windows.
+        Duplicate Pro runs entirely inside Premiere Pro: no accounts, no
+        internet connection, nothing uploaded.</p>
+    </section>
+    </main>
+
+    <footer>
+        <p>Duplicate Pro <span id="version">v0.1.0</span><span class="sep">·</span><wbr><a id="release-notes" href="https://github.com/tlatvys-ac/duplicate-pro-app/releases/tag/v0.1.0">Release notes</a><span class="sep">·</span><wbr>Made&nbsp;by&nbsp;Thomas&nbsp;Latvys</p>
+        <p>More tools:
+            <a href="https://tlatvys-ac.github.io/fluidlab-app/">FluidLab</a><span class="sep">·</span><wbr><a href="https://tlatvys-ac.github.io/refractlab-app/">RefractLab</a><span class="sep">·</span><wbr><a href="https://tlatvys-ac.github.io/anchor-buddy-app/">Anchor&nbsp;Buddy</a><span class="sep">·</span><wbr><a href="https://tlatvys-ac.github.io/transporter-app/">Transporter</a><span class="sep">·</span><wbr><a href="https://tlatvys-ac.github.io/aedoom-app/">AEDoom</a><span class="sep">·</span><wbr><a href="https://tlatvys-ac.github.io/motionref-app/">MotionRef</a><span class="sep">·</span><wbr><a href="https://tlatvys-ac.github.io/meld-app/">Meld</a><span class="sep">·</span><wbr><a href="https://tlatvys-ac.github.io/gradientlab-app/">GradientLab</a><span class="sep">·</span><wbr><a href="https://tlatvys-ac.github.io/cursor-time-app/">Cursor&nbsp;Time</a><span class="sep">·</span><wbr><a href="https://tlatvys-ac.github.io/speedrun-app/">Speedrun</a><span class="sep">·</span><wbr><a href="https://tlatvys-ac.github.io/null-array-app/">Null&nbsp;Array</a><span class="sep">·</span><wbr><a href="https://tlatvys-ac.github.io/slots-app/">Slots</a>
+        </p>
+    </footer>
+</div>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Image preview" hidden>
+    <img id="lightbox-img" src="" alt="">
+    <button class="lightbox-close" id="lightbox-close" type="button" aria-label="Close preview">×</button>
+</div>
+
+<script>
+// Click (or Enter/Space on) an image to preview it at full size; click
+// anywhere, press Escape, or use the close button to close. Focus moves
+// into the preview and back to the image that opened it.
+(() => {
+    const box = document.getElementById("lightbox");
+    const big = document.getElementById("lightbox-img");
+    const closeBtn = document.getElementById("lightbox-close");
+    let opener = null;
+    const open = (btn) => {
+        const img = btn.querySelector("img");
+        big.src = img.currentSrc || img.src;
+        big.alt = img.alt;
+        opener = btn;
+        box.hidden = false;
+        document.body.style.overflow = "hidden";
+        closeBtn.focus();
+    };
+    const close = () => {
+        if (box.hidden) return;
+        box.hidden = true;
+        document.body.style.overflow = "";
+        if (opener) opener.focus();
+    };
+    document.querySelectorAll(".shot").forEach((btn) => btn.addEventListener("click", () => open(btn)));
+    box.addEventListener("click", close);
+    document.addEventListener("keydown", (e) => {
+        if (box.hidden) return;
+        if (e.key === "Escape") close();
+        if (e.key === "Tab") { e.preventDefault(); closeBtn.focus(); }
+    });
+})();
+
+// Copy a path or command.
+document.querySelectorAll(".copy").forEach((btn) => {
+    btn.addEventListener("click", () => {
+        const text = document.getElementById(btn.dataset.copy).textContent;
+        const done = () => {
+            btn.textContent = "Copied";
+            setTimeout(() => { btn.textContent = "Copy"; }, 1500);
+        };
+        if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => {});
+    });
+});
+
+// Hero video: a pause/play button, and no autoplay for reduced motion.
+(() => {
+    const video = document.getElementById("hero-video");
+    const btn = document.getElementById("video-toggle");
+    const sync = () => {
+        btn.classList.toggle("paused", video.paused);
+        btn.setAttribute("aria-label", video.paused ? "Play video" : "Pause video");
+    };
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        video.removeAttribute("autoplay");
+        video.pause();
+    }
+    btn.addEventListener("click", () => (video.paused ? video.play() : video.pause()));
+    video.addEventListener("play", sync);
+    video.addEventListener("pause", sync);
+    sync();
+})();
+
+// Keep the version and download link pointing at the latest release
+// automatically; the hardcoded values above are the fallback if this
+// fetch fails.
+fetch("https://api.github.com/repos/tlatvys-ac/duplicate-pro-app/releases/latest")
+    .then((r) => r.json())
+    .then((rel) => {
+        const v = (rel.tag_name || "").replace(/^v/, "");
+        if (!v) return;
+        document.getElementById("version").textContent = "v" + v;
+        document.querySelectorAll(".v").forEach((el) => { el.textContent = v; });
+        if (rel.html_url) document.getElementById("release-notes").href = rel.html_url;
+        const zxp = (rel.assets || []).find((x) => /\.zxp$/.test(x.name));
+        if (zxp) {
+            document.getElementById("dl-zxp").href = zxp.browser_download_url;
+            ["upia-mac", "upia-win"].forEach((id) => {
+                const el = document.getElementById(id);
+                el.textContent = el.textContent.replace(/DuplicatePro_v[\d.]+\.zxp/, zxp.name);
+            });
+        }
+    })
+    .catch(() => {});
+</script>
+</body>
+</html>

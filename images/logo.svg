@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <!-- the Duplicate Pro mark, as drawn in the panel header (DuplicatePro/extension/client/index.html) -->
+  <rect x="2" y="2" width="14" height="14" rx="3" fill="none" stroke="#A78BFA" stroke-width="1.6" opacity=".55"/>
+  <rect x="8" y="8" width="14" height="14" rx="3" fill="#232323" stroke="#A78BFA" stroke-width="1.8"/>
+  <path d="M15 11.5v7M11.5 15h7" stroke="#A78BFA" stroke-width="1.8" stroke-linecap="round"/>
+</svg>

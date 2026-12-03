@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<!--
+  Duplicate Pro page renders. Served from ~/Documents/GitHub (so the real
+  panel in ../../../DuplicatePro is reachable):
+      python3 -m http.server 7498 --bind 127.0.0.1
+  The panel is the REAL DuplicatePro/extension/client/index.html (its own
+  main.js, style.css and lib/naming.js) in an iframe. Only the host is
+  stubbed: window.__adobe_cep__.evalScript answers DUP_probe with a sample
+  project (PROJECT.all) and selection (SEL), and DUP_duplicate with the
+  names the panel sent, which are then added to the project like Premiere
+  would. The "project bin" beside it is an original, minimal drawing (not
+  Premiere's Project panel art), filled from the same sample data.
+
+  Scenes (?scene=):
+    hero                              animated (window.frame(t), t in 0..LOOP s), 756x548
+    og                                1200x630 share image
+    panel-template, panel-continue, panel-newbin   the panel alone, 300 wide
+    close-source, close-tokens, close-warn         the panel, for close-up crops
+    icon                              the mark on a panel-grey tile (&pad=, &bg=)
+-->
+<html><head><meta charset="UTF-8"><style>
+  html,body{margin:0;height:100%}
+  body{font-family:-apple-system,"SF Pro Text","Helvetica Neue","Segoe UI",sans-serif;overflow:hidden;position:relative;color:#ddd;
+    -webkit-font-smoothing:antialiased;
+    background:
+      radial-gradient(55% 70% at 92% 6%, rgba(167,139,250,.24), transparent 62%),
+      radial-gradient(50% 65% at 4% 100%, rgba(90,110,200,.20), transparent 62%),
+      linear-gradient(160deg,#1f2026 0%,#17181c 55%,#111215 100%)}
+  /* ---- the stylised bin (our own design) ---- */
+  .bin{position:absolute;border-radius:12px;background:rgba(28,29,34,.92);border:1px solid #34363e;
+    box-shadow:0 20px 50px rgba(0,0,0,.45);overflow:hidden}
+  .bin .head{display:flex;align-items:center;gap:8px;height:38px;padding:0 14px;border-bottom:1px solid #2c2e35;
+    font-size:12px;font-weight:600;color:#e8e8ec;letter-spacing:.01em}
+  .bin .head .dots{display:flex;gap:5px;margin-right:4px}
+  .bin .head .dots i{width:8px;height:8px;border-radius:50%;background:#3a3c44}
+  .bin .head .count{margin-left:auto;font-weight:500;color:#8d929b}
+  .bin .cols{display:flex;height:24px;align-items:center;padding:0 14px;font-size:10px;font-weight:600;letter-spacing:.08em;
+    text-transform:uppercase;color:#7d828b;border-bottom:1px solid #26282e}
+  .bin .cols span:last-child{margin-left:auto}
+  .rows{position:relative}
+  .row{position:relative;display:flex;align-items:center;height:28px;padding:0 14px;font-size:12.5px;color:#d6d7dc;white-space:nowrap;overflow:hidden}
+  .row .tw{width:12px;flex:none;color:#80858e;font-size:9px;text-align:center}
+  .row .ic{flex:none;width:16px;height:16px;margin:0 8px 0 4px}
+  .row .nm{overflow:hidden;text-overflow:ellipsis}
+  .row .du{margin-left:auto;padding-left:12px;font:11px ui-monospace,"SF Mono",Menlo,monospace;color:#8d929b}
+  .row.sel{background:rgba(167,139,250,.22);box-shadow:inset 2px 0 0 #A78BFA}
+  .row.sel .nm{color:#fff}
+  .row.new::after{content:"";position:absolute;inset:0;background:rgba(167,139,250,var(--glow,0));pointer-events:none}
+  .row .tag{margin-left:8px;padding:0 6px;border-radius:8px;font-size:10px;font-weight:700;letter-spacing:.04em;color:#16121f;background:#A78BFA}
+  /* ---- the real panel ---- */
+  .pwrap{position:absolute;border-radius:10px;overflow:hidden;border:1px solid #34363e;background:#232323;
+    box-shadow:0 20px 50px rgba(0,0,0,.5);transform-origin:0 0}
+  .pwrap iframe{display:block;border:0;width:300px;background:#232323}
+  .panel{position:absolute;left:0;top:0;border:0;width:300px;display:block;background:#232323}
+  /* ---- cursor + click ring (hero) ---- */
+  #cursor{position:absolute;left:0;top:0;width:20px;height:24px;pointer-events:none;z-index:10;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+  #ring{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:2px solid #A78BFA;opacity:0;z-index:9;pointer-events:none}
+  #fade{position:absolute;inset:0;background:#17181c;z-index:20;pointer-events:none}
+</style></head><body>
+<script>
+const q = new URLSearchParams(location.search);
+const scene = q.get("scene") || "hero";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* ------------------------------------------------------------------
+   Sample project: an ad campaign with 30s/15s/6s cutdowns
+------------------------------------------------------------------ */
+const SEQ = {
+  s30: { name: "SpringPromo_30s", nodeId: "n30", sequenceID: "q30", dur: "00:00:30:00" },
+  s15: { name: "SpringPromo_15s", nodeId: "n15", sequenceID: "q15", dur: "00:00:15:00" },
+  s06: { name: "SpringPromo_06s", nodeId: "n06", sequenceID: "q06", dur: "00:00:06:00" },
+  s60: { name: "SpringPromo_60s_Master", nodeId: "n60", sequenceID: "q60", dur: "00:01:00:00" },
+};
+window.PROJECT = { all: Object.values(SEQ).map((s) => s.name) };
+window.SEL = [];
+window.DUPS = [];
+window.hostReply = (script) => {
+  if (/^DUP_probe/.test(script))
+    return JSON.stringify({ ok: true, project: "Spring Promo", allSequenceNames: PROJECT.all.slice(),
+      selection: SEL.map((s) => ({ name: s.name, nodeId: s.nodeId, sequenceID: s.sequenceID })) });
+  if (/^DUP_duplicate\(/.test(script)) {
+    const spec = JSON.parse(JSON.parse(script.slice("DUP_duplicate(".length, -1)));
+    const names = spec.sources[0].names;
+    DUPS.push(spec);
+    PROJECT.all = PROJECT.all.concat(names);
+    return JSON.stringify({ ok: true, created: names, errors: [] });
+  }
+  return JSON.stringify({ ok: false, msg: "unknown call" });
+};
+
+/* ------------------------------------------------------------------
+   The REAL panel in an iframe, host stubbed
+------------------------------------------------------------------ */
+const PANEL_DIR = "../../../DuplicatePro/extension/client/";
+async function loadPanel(parent, stored, height, cls) {
+  localStorage.clear();
+  if (stored) localStorage.setItem("duplicatepro.settings.1", JSON.stringify(stored));
+  const html = await (await fetch(PANEL_DIR + "index.html")).text();
+  const stub = `<base href="${new URL(PANEL_DIR, location.href).href}"><script>
+    window.__adobe_cep__ = { evalScript: function (s, cb) { var r = parent.hostReply(s); setTimeout(function () { cb(r); }, 0); },
+      getSystemPath: function () { return ""; }, getHostEnvironment: function () { return "{}"; } };
+  <\/script>`;
+  const f = document.createElement("iframe");
+  if (cls) f.className = cls;
+  f.style.height = height + "px";
+  f.srcdoc = html.replace("<head>", "<head>" + stub);
+  parent.appendChild(f);
+  await new Promise((ok) => { f.onload = ok; });
+  await sleep(250);
+  return { f, w: f.contentWindow, d: f.contentDocument };
+}
+/** Wait until the panel's poll has picked up the current SEL/PROJECT. */
+async function settle(p) {
+  const want = SEL.length === 0 ? "Select a sequence" : SEL.length === 1 ? SEL[0].name : SEL.length + " sequences";
+  for (let i = 0; i < 40; i++) {
+    if (p.d.getElementById("src-text").textContent.indexOf(want) === 0) break;
+    await sleep(60);
+  }
+  await sleep(850);   // one more poll, so PROJECT.all changes land too
+}
+function typeInto(p, id, value) {
+  const el = p.d.getElementById(id);
+  el.value = value;
+  el.dispatchEvent(new p.w.Event("input", { bubbles: true }));
+}
+function setChecked(p, id, on) {
+  const el = p.d.getElementById(id);
+  el.checked = on;
+  el.dispatchEvent(new p.w.Event("change", { bubbles: true }));
+}
+
+/* ------------------------------------------------------------------
+   The stylised bin
+------------------------------------------------------------------ */
+const ICON_BIN = `<svg class="ic" viewBox="0 0 16 16"><path d="M1.5 4.2c0-.7.5-1.2 1.2-1.2h3.2l1.4 1.6h6c.7 0 1.2.5 1.2 1.2v6.5c0 .7-.5 1.2-1.2 1.2H2.7c-.7 0-1.2-.5-1.2-1.2z" fill="none" stroke="#9aa0aa" stroke-width="1.2"/></svg>`;
+const ICON_SEQ = `<svg class="ic" viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="#A78BFA" stroke-width="1.2"/><path d="M4 6h5M4 8.5h8M4 11h3.5" stroke="#A78BFA" stroke-width="1.3" stroke-linecap="round"/></svg>`;
+/** rows: [{depth, kind:'bin'|'seq', name, open, dur, key}] */
+function binCard(el, title, rows, fs) {
+  el.className = "bin";
+  el.innerHTML = `<div class="head"><span class="dots"><i></i><i></i><i></i></span>${title}<span class="count"></span></div>
+    <div class="cols"><span>Name</span><span>Duration</span></div><div class="rows"></div>`;
+  const box = el.querySelector(".rows");
+  const byKey = {};
+  for (const r of rows) {
+    const d = document.createElement("div");
+    d.className = "row";
+    d.style.paddingLeft = 14 + r.depth * 18 + "px";
+    d.innerHTML = `<span class="tw">${r.kind === "bin" ? (r.open ? "▼" : "▶") : ""}</span>${r.kind === "bin" ? ICON_BIN : ICON_SEQ}<span class="nm">${r.name}</span>${r.dur ? `<span class="du">${r.dur}</span>` : ""}`;
+    box.appendChild(d);
+    if (r.key) byKey[r.key] = d;
+  }
+  return { el, box, byKey };
+}
+const TREE = [
+  { depth: 0, kind: "bin", name: "Spring Promo", open: true },
+  { depth: 1, kind: "bin", name: "Cutdowns", open: true },
+  { depth: 2, kind: "seq", name: SEQ.s06.name, dur: SEQ.s06.dur, key: "s06" },
+  { depth: 2, kind: "seq", name: SEQ.s15.name, dur: SEQ.s15.dur, key: "s15" },
+  { depth: 2, kind: "seq", name: SEQ.s30.name, dur: SEQ.s30.dur, key: "s30" },
+  { depth: 1, kind: "bin", name: "Footage", open: false, key: "footage" },
+  { depth: 1, kind: "bin", name: "Music", open: false },
+  { depth: 1, kind: "seq", name: SEQ.s60.name, dur: SEQ.s60.dur },
+  { depth: 0, kind: "bin", name: "Archive", open: false },
+];
+/** Copy rows, inserted after the source row (the bin sorts by name). */
+function addCopies(bin, after, names, depth, dur) {
+  let ref = after;
+  return names.map((n) => {
+    const d = document.createElement("div");
+    d.className = "row new";
+    d.style.paddingLeft = 14 + depth * 18 + "px";
+    d.innerHTML = `<span class="tw"></span>${ICON_SEQ}<span class="nm">${n}</span><span class="du">${dur}</span>`;
+    ref.after(d); ref = d;
+    return d;
+  });
+}
+
+/* ------------------------------------------------------------------
+   Hero: select a sequence in a nested bin, preview, Duplicate, copies land
+------------------------------------------------------------------ */
+window.LOOP = 8;
+const ease = (p) => p <= 0 ? 0 : p >= 1 ? 1 : p * p * (3 - 2 * p);
+const lerp = (a, b, p) => a + (b - a) * p;
+async function heroScene() {
+  const W = innerWidth, H = innerHeight;
+  const binEl = document.createElement("div");
+  document.body.appendChild(binEl);
+  Object.assign(binEl.style, { left: "26px", top: "40px", width: "430px", height: H - 80 + "px" });
+  const bin = binCard(binEl, "Spring Promo · Project", TREE);
+  const count = binEl.querySelector(".count");
+
+  // the real panel at its default docked width (320), scaled to fit
+  const S = 0.8, PW = 320, PH = Math.round((H - 28) / S);
+  const pw = document.createElement("div");
+  pw.className = "pwrap";
+  Object.assign(pw.style, { left: W - 26 - PW * S + "px", top: "14px", height: PH + "px", transform: `scale(${S})` });
+  document.body.appendChild(pw);
+  const p = await loadPanel(pw, { count: 4, cont: true }, PH);
+  p.f.style.width = PW + "px";
+  window.P = p;
+
+  const cur = document.createElement("div"); cur.id = "cursor";
+  cur.innerHTML = `<svg viewBox="0 0 20 24" width="20" height="24"><path d="M2 1.5v18.2l4.6-4.3 3 6.9 3.1-1.4-3-6.8h6.4z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
+  const ring = document.createElement("div"); ring.id = "ring";
+  const fade = document.createElement("div"); fade.id = "fade";
+  document.body.append(cur, ring, fade);
+
+  // where things are, in page px
+  const rowPt = (k) => { const r = bin.byKey[k].getBoundingClientRect(); return [r.left + 150, r.top + r.height / 2]; };
+  const panelPt = (id, fx = 0.5, fy = 0.5) => {
+    const o = pw.getBoundingClientRect(), r = p.d.getElementById(id).getBoundingClientRect();
+    return [o.left + (r.left + r.width * fx) * S, o.top + (r.top + r.height * fy) * S];
+  };
+  const home = [W * 0.52, H - 40];
+  const pts = { home, row: rowPt("s30"), info: panelPt("f-info", 0.3), go: panelPt("go", 0.42, 0.55) };
+  const restPt = [rowPt("s30")[0] + 40, rowPt("s30")[1] + 120];
+  // cursor path: [t, point]; holds between keys
+  const path = [[0, home], [0.35, home], [1.0, pts.row], [1.35, pts.row], [2.0, pts.info], [3.05, pts.info], [3.7, pts.go], [4.25, pts.go], [5.0, restPt], [8, restPt]];
+  const clicks = [1.05, 2.05, 3.95];
+  const INFO = "Client";
+
+  let state = { sel: false, info: "", pressed: false, done: false, copies: null };
+  async function apply(next) {
+    if (next.sel !== state.sel) {
+      bin.byKey.s30.classList.toggle("sel", next.sel);
+      SEL = next.sel ? [SEQ.s30] : [];
+      await settle(p);
+    }
+    if (next.focus !== state.focus) {
+      if (next.focus) p.d.getElementById("f-info").focus(); else p.d.getElementById("f-info").blur();
+    }
+    if (next.info !== state.info) typeInto(p, "f-info", next.info);
+    const go = p.d.getElementById("go");
+    if (next.hover !== state.hover) go.style.background = next.hover ? "#B9A2FB" : "";
+    if (next.pressed !== state.pressed) go.style.transform = next.pressed ? "scale(.97)" : "";
+    if (next.done && !state.done) {
+      go.style.background = ""; go.style.transform = "";
+      go.click();
+      await settle(p);
+      const names = DUPS[DUPS.length - 1].sources[0].names;
+      state.copies = addCopies(bin, bin.byKey.s30, names, 2, SEQ.s30.dur);
+    }
+    if (!next.done && state.done) {   // loop reset
+      (state.copies || []).forEach((r) => r.remove()); state.copies = null;
+      PROJECT.all = Object.values(SEQ).map((s) => s.name);
+      p.d.getElementById("status").textContent = ""; p.d.getElementById("status").className = "status";
+      await settle(p);
+    }
+    Object.assign(state, next, { copies: state.copies });
+  }
+
+  window.frame = async (t) => {
+    t = ((t % LOOP) + LOOP) % LOOP;
+    const typed = t < 2.2 ? 0 : Math.min(INFO.length, Math.floor((t - 2.2) / 0.1) + 1);
+    await apply({
+      sel: t >= 1.05,
+      focus: t >= 2.05 && t < 3.9,
+      info: INFO.slice(0, typed),
+      hover: t >= 3.6 && t < 3.95,
+      pressed: t >= 3.85 && t < 3.95,
+      done: t >= 3.95,
+    });
+    // copies slide in one by one, glow, then settle
+    (state.copies || []).forEach((r, i) => {
+      const a = ease((t - 4.05 - i * 0.14) / 0.3);
+      r.style.opacity = ease((t - 4.12 - i * 0.14) / 0.26).toFixed(3);
+      r.style.height = (28 * a).toFixed(2) + "px";
+      r.style.transform = `translateX(${((1 - a) * -14).toFixed(2)}px)`;
+      r.style.setProperty("--glow", (0.28 * (1 - ease((t - 5.4) / 1.4))).toFixed(3));
+    });
+    count.textContent = 4 + (state.copies || []).filter((r, i) => t >= 4.2 + i * 0.14).length + " sequences";
+    // cursor
+    let k = 0; while (k < path.length - 2 && t >= path[k + 1][0]) k++;
+    const [t0, a] = path[k], [t1, b] = path[k + 1], u = ease((t - t0) / (t1 - t0));
+    const x = lerp(a[0], b[0], u), y = lerp(a[1], b[1], u);
+    cur.style.transform = `translate(${(x - 2).toFixed(1)}px, ${(y - 1.5).toFixed(1)}px)`;
+    const c = clicks.find((ct) => t >= ct && t < ct + 0.45);
+    if (c != null) {
+      const v = (t - c) / 0.45;
+      Object.assign(ring.style, { left: x + "px", top: y + "px", opacity: (0.9 * (1 - v)).toFixed(3), transform: `scale(${(0.4 + v * 0.8).toFixed(3)})` });
+    } else ring.style.opacity = 0;
+    fade.style.opacity = Math.max(1 - ease(t / 0.35), ease((t - 7.45) / 0.5)).toFixed(3);
+  };
+  await frame(0);
+  window.ready = true;
+}
+
+/* ------------------------------------------------------------------
+   Panel alone (gallery) + close-up sources
+------------------------------------------------------------------ */
+async function panelScene(stored, sel, setup) {
+  document.body.style.background = "#232323";
+  SEL = sel;
+  const p = await loadPanel(document.body, stored, innerHeight, "panel");
+  window.P = p;
+  await settle(p);
+  if (setup) await setup(p);
+  await sleep(200);
+  window.panelHeight = Math.ceil(p.d.querySelector(".foot").getBoundingClientRect().bottom);
+  window.rects = {};
+  for (const id of ["source", "f-name", "f-info", "f-template", "chips", "f-count", "f-cont", "f-dest", "names", "warn", "go", "status"]) {
+    const r = p.d.getElementById(id).getBoundingClientRect();
+    rects[id] = [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+  }
+  rects.preview = (() => { const r = p.d.querySelector(".card.preview").getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); })();
+  window.frame = async () => {};
+  window.ready = true;
+}
+
+/* ------------------------------------------------------------------
+   Share image
+------------------------------------------------------------------ */
+function ogScene() {
+  const head = document.createElement("div");
+  head.innerHTML = `<div style="position:absolute;left:84px;top:150px;width:470px">
+      <img src="../../images/logo.svg" style="width:120px;height:120px;display:block">
+      <div style="margin-top:26px;font-size:46px;font-weight:700;letter-spacing:.22em;color:#fff;white-space:nowrap">DUPLICATE PRO</div>
+      <div style="margin-top:16px;color:#c3c7ce;font-size:27px;line-height:1.35">Numbered sequence versions for Premiere&nbsp;Pro, in one click</div></div>`;
+  document.body.appendChild(head);
+  const el = document.createElement("div");
+  document.body.appendChild(el);
+  Object.assign(el.style, { left: 640 / 1.3 + "px", top: 92 / 1.3 + "px", width: "400px", zoom: "1.3" });   // zoom scales left/top too
+  const bin = binCard(el, "Spring Promo · Project", TREE.slice(0, 7));
+  bin.byKey.s30.classList.add("sel");
+  const copies = addCopies(bin, bin.byKey.s30, ["SpringPromo_30s_v01", "SpringPromo_30s_v02", "SpringPromo_30s_v03", "SpringPromo_30s_v04"], 2, SEQ.s30.dur);
+  copies.forEach((r) => r.style.setProperty("--glow", ".16"));
+  window.frame = () => {};
+  window.ready = true;
+}
+
+/* ------------------------------------------------------------------ */
+const STD = { count: 4 };
+if (scene === "hero") heroScene();
+else if (scene === "og") ogScene();
+else if (scene === "panel-template") panelScene({ count: 4, info: "Client" }, [SEQ.s30], async (p) => {
+  const el = p.d.getElementById("f-template"); el.focus(); el.setSelectionRange(el.value.length, el.value.length);
+});
+else if (scene === "panel-continue") {
+  PROJECT.all = PROJECT.all.concat(["SpringPromo_30s_v01", "SpringPromo_30s_v02", "SpringPromo_30s_v03"]);
+  panelScene({ count: 3, cont: true }, [SEQ.s30]);
+}
+else if (scene === "panel-newbin") panelScene({ count: 3, dest: "newBin", bin: "{name} versions" }, [SEQ.s06, SEQ.s15, SEQ.s30]);
+else if (scene === "close-source") panelScene({ count: 3 }, [SEQ.s06, SEQ.s15, SEQ.s30]);
+else if (scene === "close-tokens") panelScene({ count: 6, start: 10, step: 10, digits: 3, template: "{name}_{date}_{num}" }, [SEQ.s15]);
+else if (scene === "close-warn") {
+  PROJECT.all = PROJECT.all.concat(["SpringPromo_30s_v01", "SpringPromo_30s_v02"]);
+  panelScene({ count: 3 }, [SEQ.s30]);
+}
+else if (scene === "icon") {
+  document.body.style.background = q.get("bg") || "transparent"; document.documentElement.style.background = "transparent";
+  const pad = +(q.get("pad") || 0);
+  document.body.innerHTML = `<img src="../../images/${q.get("src") || "favicon.svg"}" style="position:absolute;left:${pad}px;top:${pad}px;width:calc(100% - ${2 * pad}px);height:calc(100% - ${2 * pad}px)">`;
+  window.ready = true;
+}
+</script>
+</body></html>
